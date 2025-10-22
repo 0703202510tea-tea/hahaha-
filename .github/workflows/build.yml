@@ -276,3 +276,34 @@ cat > app/src/main/java/com/example/quotewidget/QuoteWidgetProvider.kt <<'EOF'
           <resources>
               <string name="app_name">QuoteWidget</string>
           </resour
+# 2) 安装 JDK & Android SDK & Build-Tools
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install SDK packages
+        run: |
+          sdkmanager --install "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+          yes | sdkmanager --licenses
+
+      # 3) 生成 Gradle Wrapper 并用它构建
+      - name: Install Gradle and generate wrapper
+        uses: gradle/gradle-build-action@v2
+        with:
+          gradle-version: 8.9
+      - name: Generate Gradle wrapper
+        run: gradle wrapper --gradle-version 8.9
+      - name: Build Debug APK
+        run: ./gradlew --no-daemon assembleDebug
+
+      # 4) 上传 APK
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug.apk
+          path: app/build/outputs/apk/debug/app-debug.apk
