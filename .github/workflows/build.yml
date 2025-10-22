@@ -87,3 +87,85 @@ jobs:
           EOF
 
           : > app/proguard-rules.pro
+cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <application
+                  android:allowBackup="true"
+                  android:label="QuoteWidget"
+                  android:icon="@mipmap/ic_launcher"
+                  android:roundIcon="@mipmap/ic_launcher_round"
+                  android:supportsRtl="true"
+                  android:theme="@style/Theme.QuoteWidget">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+                  <receiver
+                      android:name=".QuoteWidgetProvider"
+                      android:exported="false"
+                      android:label="Quote Widget">
+                      <intent-filter>
+                          <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                      </intent-filter>
+                      <meta-data
+                          android:name="android.appwidget.provider"
+                          android:resource="@xml/quote_appwidget_info" />
+                  </receiver>
+              </application>
+          </manifest>
+          EOF
+
+          cat > app/src/main/java/com/example/quotewidget/Prefs.kt <<'EOF'
+          package com.example.quotewidget
+          import android.content.Context
+          import android.content.SharedPreferences
+          private const val PREF_NAME = "quote_prefs"
+          private const val KEY_TEXT = "widget_text"
+          object Prefs {
+              private fun prefs(ctx: Context): SharedPreferences =
+                  ctx.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+              fun saveText(ctx: Context, text: String) {
+                  prefs(ctx).edit().putString(KEY_TEXT, text).apply()
+              }
+              fun getText(ctx: Context): String =
+                  prefs(ctx).getString(KEY_TEXT, "点击编辑设置句子") ?: "点击编辑设置句子"
+          }
+          EOF
+
+          cat > app/src/main/java/com/example/quotewidget/MainActivity.kt <<'EOF'
+          package com.example.quotewidget
+          import android.appwidget.AppWidgetManager
+          import android.content.ComponentName
+          import android.os.Bundle
+          import androidx.activity.enableEdgeToEdge
+          import androidx.appcompat.app.AppCompatActivity
+          import com.example.quotewidget.databinding.ActivityMainBinding
+          class MainActivity : AppCompatActivity() {
+              private lateinit var binding: ActivityMainBinding
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  enableEdgeToEdge()
+                  binding = ActivityMainBinding.inflate(layoutInflater)
+                  setContentView(binding.root)
+                  binding.editText.setText(Prefs.getText(this))
+                  binding.btnSave.setOnClickListener {
+                      val text = binding.editText.text?.toString()?.trim().orEmpty()
+                      Prefs.saveText(this, text.ifEmpty { "" })
+                      updateAllWidgets()
+                      binding.inputLayout.error = null
+                      binding.inputLayout.helperText = "已保存，回到桌面刷新小组件查看"
+                  }
+              }
+              private fun updateAllWidgets() {
+                  val manager = AppWidgetManager.getInstance(this)
+                  val component = ComponentName(this, QuoteWidgetProvider::class.java)
+                  val ids = manager.getAppWidgetIds(component)
+                  QuoteWidgetProvider.updateAppWidgets(this, manager, ids)
+              }
+          }
+          EOF
